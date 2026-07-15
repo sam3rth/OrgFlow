@@ -1,19 +1,28 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../context/useAuth';
 import api from '../services/api';
 import Alert from '../components/Alert';
 import useAlert from '../hooks/useAlert';
 
 const ProfilePage = () => {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, login } = useAuth();
   const { alert, showAlert } = useAlert();
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
-    name: user?.name || '',
-    department: user?.department || '',
+    name: '',
+    department: '',
     password: '',
     confirmPassword: '',
   });
+
+  useEffect(() => {
+    if (!user) return;
+    setFormData((current) => ({
+      ...current,
+      name: user.name || '',
+      department: user.department || '',
+    }));
+  }, [user]);
 
   const handleChange = (event) => {
     setFormData({ ...formData, [event.target.name]: event.target.value });
@@ -42,14 +51,21 @@ const ProfilePage = () => {
 
       const { data } = await api.put('/auth/profile', payload);
 
-      updateUser({
+      const nextUser = {
         _id: data._id,
         name: data.name,
         email: data.email,
         role: data.role,
         department: data.department,
         avatarColor: data.avatarColor,
-      });
+        isActive: user?.isActive !== false,
+      };
+
+      if (data.token) {
+        login(nextUser, data.token);
+      } else {
+        updateUser(nextUser);
+      }
 
       showAlert('Profile updated successfully', 'success');
       setFormData({ ...formData, password: '', confirmPassword: '' });
@@ -120,7 +136,14 @@ const ProfilePage = () => {
           <div style={styles.infoList}>
             <div style={styles.infoItem}>
               <span style={styles.infoLabel}>Workspace status</span>
-              <span style={{ ...styles.infoValue, color: '#15803d' }}>Active</span>
+              <span
+                style={{
+                  ...styles.infoValue,
+                  color: user?.isActive === false ? '#dc2626' : '#15803d',
+                }}
+              >
+                {user?.isActive === false ? 'Inactive' : 'Active'}
+              </span>
             </div>
             <div style={styles.infoItem}>
               <span style={styles.infoLabel}>Role access</span>

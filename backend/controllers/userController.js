@@ -1,5 +1,6 @@
 const User = require('../models/User');
-const generateToken = require('../utils/generateToken');
+const Project = require('../models/Project');
+const Task = require('../models/Task');
 const { getRandomAvatarColor } = require('../utils/avatarColors');
 
 // @desc    Get all users
@@ -93,8 +94,31 @@ const updateUser = async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    if (user._id.toString() === req.user._id.toString() && role && role !== user.role) {
+    const isSelf = user._id.toString() === req.user._id.toString();
+
+    if (isSelf && role && role !== user.role) {
       return res.status(400).json({ message: 'You cannot change your own role' });
+    }
+
+    if (isSelf && isActive === false) {
+      return res.status(400).json({ message: 'You cannot deactivate your own account' });
+    }
+
+    if (user.role === 'admin' && isActive === false) {
+      const activeAdminCount = await User.countDocuments({ role: 'admin', isActive: true });
+      if (activeAdminCount <= 1) {
+        return res.status(400).json({ message: 'Cannot deactivate the last active admin' });
+      }
+    }
+
+    if (role && role !== 'manager' && user.role === 'manager') {
+      const managedProjects = await Project.countDocuments({ manager: user._id });
+      if (managedProjects > 0) {
+        return res.status(400).json({
+          message:
+            'This manager still owns projects. Reassign those projects before changing their role.',
+        });
+      }
     }
 
     if (role) user.role = role;
@@ -131,6 +155,24 @@ const deleteUser = async (req, res) => {
     if (user._id.toString() === req.user._id.toString()) {
       return res.status(400).json({ message: 'You cannot delete your own account' });
     }
+
+    if (user.role === 'admin') {
+      const activeAdminCount = await User.countDocuments({ role: 'admin', isActive: true });
+      if (user.isActive && activeAdminCount <= 1) {
+        return res.status(400).json({ message: 'Cannot delete the last active admin' });
+      }
+    }
+
+    const managedProjects = await Project.countDocuments({ manager: user._id });
+    if (managedProjects > 0) {
+      return res.status(400).json({
+        message:
+          'This user manages one or more projects. Reassign those projects before deleting the account.',
+      });
+    }
+
+    await Project.updateMany({ members: user._id }, { $pull: { members: user._id } });
+    await Task.updateMany({ assignedTo: user._id }, { $set: { assignedTo: null } });
 
     await user.deleteOne();
     res.json({ message: 'User deleted successfully' });

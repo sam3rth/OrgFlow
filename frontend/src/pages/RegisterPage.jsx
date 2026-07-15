@@ -41,8 +41,8 @@ const RegisterPage = () => {
     e.preventDefault();
     setError('');
 
-    if (formData.password.length < 8) {
-      return setError('Password must be at least 8 characters');
+    if (formData.password.length < 6) {
+      return setError('Password must be at least 6 characters');
     }
 
     setLoading(true);
@@ -91,7 +91,7 @@ const RegisterPage = () => {
             <h3 style={styles.calloutTitle}>Before you continue</h3>
             <ul style={styles.list}>
               <li>Use a company-owned email account.</li>
-              <li>Choose a strong password with at least 8 characters.</li>
+              <li>Choose a password with at least 6 characters.</li>
               <li>Keep the bootstrap secret restricted to trusted operators.</li>
             </ul>
           </div>
@@ -164,7 +164,7 @@ const RegisterPage = () => {
                 name='password'
                 value={formData.password}
                 onChange={handleChange}
-                placeholder='At least 8 characters'
+                placeholder='At least 6 characters'
                 style={styles.input}
                 required
               />

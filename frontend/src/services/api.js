@@ -20,7 +20,9 @@ api.interceptors.response.use(
   (error) => {
     const requestUrl = error.config?.url || '';
     const isAuthFormRequest =
-      requestUrl.includes('/auth/login') || requestUrl.includes('/auth/register');
+      requestUrl.includes('/auth/login') ||
+      requestUrl.includes('/auth/register') ||
+      requestUrl.includes('/auth/bootstrap');
 
     if (error.response && error.response.status === 401 && !isAuthFormRequest) {
       localStorage.removeItem('token');

@@ -10,6 +10,7 @@ const ProjectDetailPage = () => {
   const { user } = useAuth();
   const { alert, showAlert } = useAlert();
   const [project, setProject] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [tasks, setTasks] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -32,9 +33,9 @@ const ProjectDetailPage = () => {
 
   const fetchData = useCallback(async () => {
     try {
+      setLoadError('');
       const { data: projectData } = await api.get(`/projects/${id}`);
       setProject(projectData);
-      setTeamSelection(projectData.members?.map((member) => member._id.toString()) || []);
       setProjectStatus(projectData.status || 'active');
 
       const { data: tasksData } = await api.get(`/tasks/project/${id}`);
@@ -47,7 +48,13 @@ const ProjectDetailPage = () => {
         setEmployees([]);
       }
     } catch (error) {
-      showAlert(error.response?.data?.message || 'Failed to load project', 'error');
+      setProject(null);
+      const message =
+        error.response?.status === 403
+          ? 'You do not have access to this project.'
+          : error.response?.data?.message || 'Failed to load project';
+      setLoadError(message);
+      showAlert(message, 'error');
     } finally {
       setLoading(false);
     }
@@ -81,10 +88,15 @@ const ProjectDetailPage = () => {
       description: task.description || '',
       priority: task.priority,
       status: task.status,
-      assignedTo: task.assignedTo?._id || '',
+      assignedTo: task.assignedTo?._id?.toString() || '',
       dueDate: task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : '',
     });
     setShowTaskModal(true);
+  };
+
+  const openTeamModal = () => {
+    setTeamSelection(project.members?.map((member) => member._id.toString()) || []);
+    setShowTeamModal(true);
   };
 
   const handleTaskSubmit = async (event) => {
@@ -213,7 +225,7 @@ const ProjectDetailPage = () => {
   if (!project) {
     return (
       <div style={styles.loadingContainer}>
-        <div style={styles.loadingText}>Project not found</div>
+        <div style={styles.loadingText}>{loadError || 'Project not found'}</div>
         <Link to='/projects' style={styles.backLink}>
           Back to projects
         </Link>
@@ -309,13 +321,13 @@ const ProjectDetailPage = () => {
             <div>
               <h3 style={styles.sectionTitle}>Project Team</h3>
               <p style={styles.sectionSubtitle}>
-                {user?.role === 'manager'
+                {canManageProject
                   ? 'Choose which employees work on this project.'
-                  : 'View the employees selected for this project.'}
+                  : 'Employees selected for this project.'}
               </p>
             </div>
             {canManageProject && (
-              <button onClick={() => setShowTeamModal(true)} style={styles.secondaryActionBtn}>
+              <button onClick={openTeamModal} style={styles.secondaryActionBtn}>
                 Manage Team
               </button>
             )}
@@ -412,7 +424,7 @@ const ProjectDetailPage = () => {
 
                     return (
                       <div key={task._id} style={styles.taskCard}>
-                        <div style={styles.taskCardTop}>
+                        <div style={styles.taskCardHeader}>
                           <span
                             style={{
                               ...styles.priorityBadge,
@@ -424,11 +436,16 @@ const ProjectDetailPage = () => {
                           </span>
                           {(user?.role === 'admin' || user?.role === 'manager') && (
                             <div style={styles.taskActions}>
-                              <button onClick={() => openEditTask(task)} style={styles.taskEditBtn}>
+                              <button
+                                type='button'
+                                onClick={() => openEditTask(task)}
+                                style={styles.taskEditBtn}
+                              >
                                 Edit
                               </button>
                               {user?.role === 'admin' && (
                                 <button
+                                  type='button'
                                   onClick={() => handleDeleteTask(task._id)}
                                   style={styles.taskDeleteBtn}
                                 >
@@ -562,7 +579,7 @@ const ProjectDetailPage = () => {
                   >
                     <option value=''>Unassigned</option>
                     {assignableEmployees.map((employee) => (
-                      <option key={employee._id} value={employee._id}>
+                      <option key={employee._id} value={employee._id.toString()}>
                         {employee.name}
                       </option>
                     ))}
@@ -787,7 +804,7 @@ const styles = {
   },
   managementGrid: {
     display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1.3fr) minmax(320px, 0.8fr)',
+    gridTemplateColumns: 'minmax(0, 1.3fr) minmax(280px, 0.8fr)',
     gap: '20px',
     marginBottom: '24px',
   },
@@ -909,7 +926,7 @@ const styles = {
     padding: '16px',
     border: '1px solid rgba(148, 163, 184, 0.18)',
     boxShadow: '0 22px 42px rgba(15, 23, 42, 0.06)',
-    minHeight: '220px',
+    minWidth: 0,
   },
   kanbanColHeader: {
     display: 'flex',
@@ -954,73 +971,96 @@ const styles = {
   },
   emptyCol: {
     textAlign: 'center',
-    padding: '24px',
+    padding: '24px 12px',
     fontSize: '13px',
     color: '#6b7f97',
   },
   taskCard: {
     backgroundColor: '#f8fbff',
     borderRadius: '16px',
-    padding: '14px',
+    padding: '12px',
     border: '1px solid #e2e8f0',
     display: 'flex',
     flexDirection: 'column',
-    gap: '10px',
+    gap: '8px',
+    minWidth: 0,
+    width: '100%',
+    boxSizing: 'border-box',
+    overflow: 'hidden',
   },
-  taskCardTop: {
+  taskCardHeader: {
     display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: '10px',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: '8px',
+    width: '100%',
   },
   priorityBadge: {
-    padding: '4px 8px',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '4px 10px',
     borderRadius: '999px',
     fontSize: '11px',
     fontWeight: '700',
     textTransform: 'capitalize',
+    lineHeight: 1.2,
   },
   taskActions: {
     display: 'flex',
+    alignItems: 'center',
     gap: '6px',
+    width: '100%',
   },
   taskEditBtn: {
-    padding: '6px 10px',
+    flex: 1,
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '6px 8px',
     backgroundColor: '#ffffff',
     border: '1px solid #d8e1ec',
-    borderRadius: '10px',
+    borderRadius: '8px',
     cursor: 'pointer',
-    fontSize: '12px',
+    fontSize: '11px',
     fontWeight: '600',
     color: '#28415c',
+    boxSizing: 'border-box',
   },
   taskDeleteBtn: {
-    padding: '6px 10px',
-    backgroundColor: '#fef2f2',
-    border: '1px solid #fecaca',
-    borderRadius: '10px',
+    flex: 1,
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '6px 8px',
+    backgroundColor: '#ffffff',
+    border: '1px solid #fca5a5',
+    borderRadius: '8px',
     cursor: 'pointer',
-    fontSize: '12px',
+    fontSize: '11px',
     fontWeight: '600',
     color: '#dc2626',
+    boxSizing: 'border-box',
   },
   taskTitle: {
     fontSize: '13px',
     fontWeight: '700',
     color: '#10233b',
-    lineHeight: '1.45',
+    lineHeight: '1.4',
+    wordBreak: 'break-word',
   },
   taskDesc: {
     fontSize: '12px',
     color: '#5b708b',
-    lineHeight: '1.55',
+    lineHeight: '1.5',
+    wordBreak: 'break-word',
   },
   taskFooter: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: '10px',
-    flexWrap: 'wrap',
+    gap: '8px',
+    marginTop: '2px',
   },
   assignee: {
     display: 'flex',
@@ -1179,6 +1219,8 @@ const styles = {
     borderRadius: '16px',
     cursor: 'pointer',
     textAlign: 'left',
+    width: '100%',
+    boxSizing: 'border-box',
   },
   teamAvatar: {
     width: '38px',

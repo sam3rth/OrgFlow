@@ -402,9 +402,9 @@ const EmployeesPage = () => {
   };
 
   const roleStyles = {
-    admin: { color: '#6c63ff', bg: 'rgba(108,99,255,0.12)', label: 'Admin' },
-    manager: { color: '#ffa502', bg: 'rgba(255,165,2,0.12)', label: 'Manager' },
-    employee: { color: '#2ed573', bg: 'rgba(46,213,115,0.12)', label: 'Employee' },
+    admin: { color: '#2563eb', bg: '#eff6ff', label: 'Admin' },
+    manager: { color: '#b45309', bg: '#fff7ed', label: 'Manager' },
+    employee: { color: '#0f766e', bg: '#ecfdf5', label: 'Employee' },
   };
 
   const handleSubmit = async (e) => {
@@ -412,6 +412,12 @@ const EmployeesPage = () => {
 
     try {
       if (editUser) {
+        const isSelf = editUser._id.toString() === user?._id?.toString();
+
+        if (isSelf && form.isActive === false) {
+          return showAlert('You cannot deactivate your own account', 'error');
+        }
+
         await api.put(`/users/${editUser._id}`, {
           role: form.role,
           department: form.department,
@@ -535,7 +541,7 @@ const EmployeesPage = () => {
         <div style={styles.employeeGrid}>
           {filteredUsers.map((member) => {
             const roleStyle = roleStyles[member.role] || roleStyles.employee;
-            const isSelf = member._id === user?._id;
+            const isSelf = member._id.toString() === user?._id?.toString();
 
             return (
               <div key={member._id} style={styles.employeeCard}>
@@ -543,7 +549,7 @@ const EmployeesPage = () => {
                   <div
                     style={{
                       ...styles.avatar,
-                      backgroundColor: member.avatarColor || '#6c63ff',
+                      backgroundColor: member.avatarColor || '#2563eb',
                     }}
                   >
                     {member.name?.charAt(0).toUpperCase()}
@@ -581,10 +587,8 @@ const EmployeesPage = () => {
                   <span
                     style={{
                       ...styles.badge,
-                      color: member.isActive ? '#2ed573' : '#ff6b81',
-                      backgroundColor: member.isActive
-                        ? 'rgba(46,213,115,0.12)'
-                        : 'rgba(255,107,129,0.12)',
+                      color: member.isActive ? '#15803d' : '#dc2626',
+                      backgroundColor: member.isActive ? '#f0fdf4' : '#fef2f2',
                     }}
                   >
                     {member.isActive ? 'Active' : 'Inactive'}
@@ -593,8 +597,8 @@ const EmployeesPage = () => {
                     <span
                       style={{
                         ...styles.badge,
-                        color: '#d6d6df',
-                        backgroundColor: '#2a2a38',
+                        color: '#2563eb',
+                        backgroundColor: '#eff6ff',
                       }}
                     >
                       You
@@ -687,6 +691,7 @@ const EmployeesPage = () => {
                     value={form.role}
                     onChange={(e) => setForm({ ...form, role: e.target.value })}
                     style={styles.select}
+                    disabled={editUser?._id?.toString() === user?._id?.toString()}
                   >
                     <option value='employee'>Employee</option>
                     <option value='manager'>Manager</option>
@@ -706,19 +711,30 @@ const EmployeesPage = () => {
               </div>
 
               {editUser && (
-                <div style={styles.field}>
-                  <label style={styles.label}>Account Status</label>
-                  <select
-                    value={String(form.isActive)}
-                    onChange={(e) =>
-                      setForm({ ...form, isActive: e.target.value === 'true' })
-                    }
-                    style={styles.select}
-                  >
-                    <option value='true'>Active</option>
-                    <option value='false'>Inactive</option>
-                  </select>
-                </div>
+                <>
+                  <p style={{ fontSize: '13px', color: '#647b90', margin: 0 }}>
+                    Name and email stay fixed. Update role, department, or account status below.
+                  </p>
+                  <div style={styles.field}>
+                    <label style={styles.label}>Account Status</label>
+                    <select
+                      value={String(form.isActive)}
+                      onChange={(e) =>
+                        setForm({ ...form, isActive: e.target.value === 'true' })
+                      }
+                      style={styles.select}
+                      disabled={editUser._id.toString() === user?._id?.toString()}
+                    >
+                      <option value='true'>Active</option>
+                      <option value='false'>Inactive</option>
+                    </select>
+                    {editUser._id.toString() === user?._id?.toString() && (
+                      <span style={{ fontSize: '12px', color: '#647b90' }}>
+                        You cannot deactivate your own account.
+                      </span>
+                    )}
+                  </div>
+                </>
               )}
 
               <div style={styles.modalActions}>

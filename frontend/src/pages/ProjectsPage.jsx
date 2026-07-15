@@ -63,8 +63,8 @@ const ProjectsPage = () => {
     setForm({
       name: project.name,
       description: project.description || '',
-      manager: project.manager?._id || '',
-      members: project.members?.map((m) => m._id) || [],
+      manager: project.manager?._id?.toString() || '',
+      members: project.members?.map((m) => m._id.toString()) || [],
       deadline: project.deadline ? new Date(project.deadline).toISOString().split('T')[0] : '',
       status: project.status,
     });
@@ -74,12 +74,22 @@ const ProjectsPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
+      const payload = {
+        name: form.name,
+        description: form.description,
+        manager: form.manager,
+        deadline: form.deadline || null,
+        status: form.status,
+      };
+
+      // Keep existing members on edit; assign people from the project page.
       if (editProject) {
-        await api.put(`/projects/${editProject._id}`, form);
+        payload.members = form.members;
+        await api.put(`/projects/${editProject._id}`, payload);
         showAlert('Project updated successfully', 'success');
       } else {
-        await api.post('/projects', form);
-        showAlert('Project created successfully', 'success');
+        await api.post('/projects', payload);
+        showAlert('Project created. Open it to assign the team.', 'success');
       }
       setShowModal(false);
       resetForm();
@@ -310,7 +320,7 @@ const ProjectsPage = () => {
                   >
                     <option value=''>Select manager</option>
                     {managers.map((manager) => (
-                      <option key={manager._id} value={manager._id}>
+                      <option key={manager._id} value={manager._id.toString()}>
                         {manager.name}
                       </option>
                     ))}
@@ -339,6 +349,20 @@ const ProjectsPage = () => {
                   onChange={(e) => setForm({ ...form, deadline: e.target.value })}
                   style={styles.input}
                 />
+              </div>
+
+              <div
+                style={{
+                  padding: '12px 14px',
+                  borderRadius: '12px',
+                  backgroundColor: '#f8fbff',
+                  border: '1px solid #e2e8f0',
+                  color: '#5b708b',
+                  fontSize: '13px',
+                  lineHeight: 1.5,
+                }}
+              >
+                Assign employees from the project page after creation using Manage Team.
               </div>
 
               <div style={styles.modalActions}>

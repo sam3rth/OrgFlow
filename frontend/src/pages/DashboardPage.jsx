@@ -17,7 +17,6 @@ const DashboardPage = () => {
 
         const statsData = {
           totalTasks: tasks.length,
-          todoTasks: tasks.filter((task) => task.status === 'todo').length,
           inProgressTasks: tasks.filter((task) => task.status === 'in-progress').length,
           reviewTasks: tasks.filter((task) => task.status === 'review').length,
           doneTasks: tasks.filter((task) => task.status === 'done').length,
@@ -155,7 +154,7 @@ const DashboardPage = () => {
     ],
     manager: [
       { label: 'My Projects', icon: 'PJ', to: '/projects', color: '#2563eb' },
-      { label: 'Create Task', icon: 'TK', to: '/tasks', color: '#0f766e' },
+      { label: 'Manage Tasks', icon: 'TK', to: '/tasks', color: '#0f766e' },
     ],
     employee: [
       { label: 'My Tasks', icon: 'TK', to: '/tasks', color: '#2563eb' },
@@ -293,12 +292,21 @@ const DashboardPage = () => {
 
           <div style={styles.card}>
             <h3 style={styles.cardTitle}>Your Permissions</h3>
-            <p style={styles.cardSubtitle}>This is what your current role can do inside OrgFlow.</p>
+            <p style={styles.cardSubtitle}>What your role can do in OrgFlow.</p>
             <div style={styles.permList}>
               {[
-                { label: 'View tasks', allowed: true },
-                { label: 'Create tasks', allowed: user?.role !== 'employee' },
-                { label: 'Manage projects', allowed: user?.role !== 'employee' },
+                { label: 'View assigned work', allowed: true },
+                {
+                  label: 'Create and edit tasks',
+                  allowed: user?.role === 'admin' || user?.role === 'manager',
+                },
+                {
+                  label:
+                    user?.role === 'manager'
+                      ? 'Update team and project status'
+                      : 'Create and manage projects',
+                  allowed: user?.role === 'admin' || user?.role === 'manager',
+                },
                 { label: 'Delete tasks', allowed: user?.role === 'admin' },
                 { label: 'Manage employees', allowed: user?.role === 'admin' },
               ].map((permission) => (

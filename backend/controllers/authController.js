@@ -24,8 +24,8 @@ const bootstrapAdmin = async (req, res) => {
       return res.status(400).json({ message: 'Please provide all required fields' });
     }
 
-    if (password.length < 8) {
-      return res.status(400).json({ message: 'Password must be at least 8 characters' });
+    if (password.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters' });
     }
 
     const adminExists = Boolean(await User.exists({ role: 'admin' }));
@@ -113,6 +113,7 @@ const loginUser = async (req, res) => {
       role: user.role,
       department: user.department,
       avatarColor: user.avatarColor,
+      isActive: user.isActive,
       token: generateToken(user._id),
     });
   } catch (error) {

@@ -386,20 +386,22 @@ const TasksPage = () => {
       description: task.description || '',
       priority: task.priority,
       status: task.status,
-      project: task.project?._id || '',
-      assignedTo: task.assignedTo?._id || '',
+      project: task.project?._id?.toString() || '',
+      assignedTo: task.assignedTo?._id?.toString() || '',
       dueDate: task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : '',
     });
     setShowModal(true);
   };
 
   const selectedProject = useMemo(
-    () => projects.find((project) => project._id === form.project),
+    () => projects.find((project) => project._id.toString() === form.project),
     [projects, form.project]
   );
 
   const assignableUsers = useMemo(() => {
-    return (selectedProject?.members || []).filter((member) => member.isActive !== false);
+    return (selectedProject?.members || []).filter(
+      (member) => member.role === 'employee' && member.isActive !== false
+    );
   }, [selectedProject]);
 
   const filteredTasks = useMemo(() => {
@@ -413,7 +415,8 @@ const TasksPage = () => {
 
       const matchesStatus = filters.status === 'all' || task.status === filters.status;
       const matchesPriority = filters.priority === 'all' || task.priority === filters.priority;
-      const matchesProject = filters.project === 'all' || task.project?._id === filters.project;
+      const matchesProject =
+        filters.project === 'all' || task.project?._id?.toString() === filters.project;
 
       return matchesSearch && matchesStatus && matchesPriority && matchesProject;
     });
@@ -421,27 +424,27 @@ const TasksPage = () => {
 
   const getStatusStyle = (status) => {
     const map = {
-      todo: { color: '#a0a0b0', bg: 'rgba(160,160,176,0.12)', label: 'To Do' },
-      'in-progress': { color: '#1e90ff', bg: 'rgba(30,144,255,0.12)', label: 'In Progress' },
-      review: { color: '#ffa502', bg: 'rgba(255,165,2,0.12)', label: 'Review' },
-      done: { color: '#2ed573', bg: 'rgba(46,213,115,0.12)', label: 'Done' },
+      todo: { color: '#64748b', bg: '#f1f5f9', label: 'To Do' },
+      'in-progress': { color: '#0f766e', bg: '#ecfdf5', label: 'In Progress' },
+      review: { color: '#b45309', bg: '#fff7ed', label: 'Review' },
+      done: { color: '#15803d', bg: '#f0fdf4', label: 'Done' },
     };
     return map[status] || map.todo;
   };
 
   const getPriorityStyle = (priority) => {
     const map = {
-      low: { color: '#2ed573', bg: 'rgba(46,213,115,0.12)' },
-      medium: { color: '#ffa502', bg: 'rgba(255,165,2,0.12)' },
-      high: { color: '#ff6b81', bg: 'rgba(255,107,129,0.12)' },
-      urgent: { color: '#ff4757', bg: 'rgba(255,71,87,0.12)' },
+      low: { color: '#15803d', bg: '#f0fdf4' },
+      medium: { color: '#b45309', bg: '#fff7ed' },
+      high: { color: '#dc2626', bg: '#fef2f2' },
+      urgent: { color: '#be123c', bg: '#fff1f2' },
     };
     return map[priority] || map.medium;
   };
 
   const stats = {
     total: tasks.length,
-    mine: tasks.filter((task) => task.assignedTo?._id === user?._id).length,
+    mine: tasks.filter((task) => task.assignedTo?._id?.toString() === user?._id?.toString()).length,
     inProgress: tasks.filter((task) => task.status === 'in-progress').length,
     done: tasks.filter((task) => task.status === 'done').length,
   };
@@ -450,17 +453,26 @@ const TasksPage = () => {
     e.preventDefault();
 
     try {
-      const payload = {
-        ...form,
-        assignedTo: form.assignedTo || null,
-        dueDate: form.dueDate || null,
-      };
-
       if (editTask) {
-        await api.put(`/tasks/${editTask._id}`, payload);
+        await api.put(`/tasks/${editTask._id}`, {
+          title: form.title,
+          description: form.description,
+          priority: form.priority,
+          status: form.status,
+          assignedTo: form.assignedTo || null,
+          dueDate: form.dueDate || null,
+        });
         showAlert('Task updated successfully', 'success');
       } else {
-        await api.post('/tasks', payload);
+        await api.post('/tasks', {
+          title: form.title,
+          description: form.description,
+          priority: form.priority,
+          status: form.status,
+          project: form.project,
+          assignedTo: form.assignedTo || null,
+          dueDate: form.dueDate || null,
+        });
         showAlert('Task created successfully', 'success');
       }
 
@@ -573,7 +585,7 @@ const TasksPage = () => {
           >
             <option value='all'>All Projects</option>
             {projects.map((project) => (
-              <option key={project._id} value={project._id}>
+              <option key={project._id} value={project._id.toString()}>
                 {project.name}
               </option>
             ))}
@@ -755,16 +767,27 @@ const TasksPage = () => {
                   onChange={(e) =>
                     setForm({ ...form, project: e.target.value, assignedTo: '' })
                   }
-                  style={styles.select}
+                  style={{
+                    ...styles.select,
+                    ...(editTask
+                      ? { opacity: 0.7, cursor: 'not-allowed', backgroundColor: '#f1f5f9' }
+                      : {}),
+                  }}
                   required
+                  disabled={Boolean(editTask)}
                 >
                   <option value=''>Select project</option>
                   {projects.map((project) => (
-                    <option key={project._id} value={project._id}>
+                    <option key={project._id} value={project._id.toString()}>
                       {project.name}
                     </option>
                   ))}
                 </select>
+                {editTask && (
+                  <span style={{ fontSize: '12px', color: '#647b90' }}>
+                    Project cannot be changed after a task is created.
+                  </span>
+                )}
               </div>
 
               <div style={styles.fieldRow}>
@@ -807,7 +830,7 @@ const TasksPage = () => {
                   >
                     <option value=''>Unassigned</option>
                     {assignableUsers.map((member) => (
-                      <option key={member._id} value={member._id}>
+                      <option key={member._id} value={member._id.toString()}>
                         {member.name}
                       </option>
                     ))}

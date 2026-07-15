@@ -8,8 +8,12 @@ const getValidManager = async (managerId) => {
 };
 
 const getValidMemberIds = async (memberIds = []) => {
-  if (!Array.isArray(memberIds) || memberIds.length === 0) {
-    return [];
+  if (!Array.isArray(memberIds)) {
+    return { validIds: [], invalidCount: 0 };
+  }
+
+  if (memberIds.length === 0) {
+    return { validIds: [], invalidCount: 0 };
   }
 
   const uniqueIds = [...new Set(memberIds.map((id) => id.toString()))];
@@ -19,7 +23,11 @@ const getValidMemberIds = async (memberIds = []) => {
     isActive: true,
   }).select('_id');
 
-  return members.map((member) => member._id.toString());
+  const validIds = members.map((member) => member._id.toString());
+  return {
+    validIds,
+    invalidCount: uniqueIds.length - validIds.length,
+  };
 };
 
 // @desc    Create project
@@ -38,13 +46,18 @@ const createProject = async (req, res) => {
       return res.status(400).json({ message: 'Please assign an active manager to this project' });
     }
 
-    const validMemberIds = await getValidMemberIds(members);
+    const { validIds, invalidCount } = await getValidMemberIds(members);
+    if (invalidCount > 0) {
+      return res.status(400).json({
+        message: 'One or more selected members are invalid. Only active employees can join a project.',
+      });
+    }
 
     const project = await Project.create({
       name,
       description: description || '',
       manager,
-      members: validMemberIds,
+      members: validIds,
       deadline: deadline || null,
       createdBy: req.user._id,
     });
@@ -99,7 +112,7 @@ const getProjectById = async (req, res) => {
 
     if (
       req.user.role === 'manager' &&
-      project.manager._id.toString() !== req.user._id.toString()
+      (!project.manager || project.manager._id.toString() !== req.user._id.toString())
     ) {
       return res.status(403).json({ message: 'Access denied. Not your project.' });
     }
@@ -123,15 +136,21 @@ const updateProject = async (req, res) => {
     }
 
     if (req.user.role === 'manager') {
-      if (project.manager.toString() !== req.user._id.toString()) {
+      if (!project.manager || project.manager.toString() !== req.user._id.toString()) {
         return res.status(403).json({ message: 'You can only update your own projects' });
       }
 
       if (status) project.status = status;
 
       if (members !== undefined) {
-        const validMemberIds = await getValidMemberIds(members);
-        project.members = validMemberIds;
+        const { validIds, invalidCount } = await getValidMemberIds(members);
+        if (invalidCount > 0) {
+          return res.status(400).json({
+            message:
+              'One or more selected members are invalid. Only active employees can join a project.',
+          });
+        }
+        project.members = validIds;
       }
     } else {
       if (name) project.name = name;
@@ -147,8 +166,14 @@ const updateProject = async (req, res) => {
       }
 
       if (members !== undefined) {
-        const validMemberIds = await getValidMemberIds(members);
-        project.members = validMemberIds;
+        const { validIds, invalidCount } = await getValidMemberIds(members);
+        if (invalidCount > 0) {
+          return res.status(400).json({
+            message:
+              'One or more selected members are invalid. Only active employees can join a project.',
+          });
+        }
+        project.members = validIds;
       }
 
       if (deadline !== undefined) project.deadline = deadline || null;
